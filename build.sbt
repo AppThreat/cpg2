@@ -1,5 +1,5 @@
 ThisBuild / organization := "io.appthreat"
-ThisBuild / version      := "3.1.2"
+ThisBuild / version      := "3.1.3"
 ThisBuild / scalaVersion := "3.10.0"
 
 // parsed by project/Versions.scala

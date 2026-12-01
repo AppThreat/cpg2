@@ -4,11 +4,17 @@ import io.shiftleft.codepropertygraph.Cpg
 import io.shiftleft.utils.ExecutionContextProvider
 
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.{Executors, LinkedBlockingQueue, ThreadFactory}
+import java.util.concurrent.{
+    ExecutionException,
+    Executors,
+    LinkedBlockingQueue,
+    ThreadFactory,
+    TimeUnit
+}
 import scala.annotation.nowarn
 import scala.collection.mutable
 import scala.concurrent.duration.Duration
-import scala.concurrent.{Await, ExecutionContext, ExecutionContextExecutorService, Future}
+import scala.concurrent.{Await, ExecutionContext, ExecutionContextExecutorService, Future, Promise}
 
 /* ConcurrentWriterCpgPass is a possible replacement for ParallelCpgPass and NewStylePass.
  *
@@ -98,22 +104,39 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
                 if writer.raisedException.isDefined then
                     throw writer.raisedException.get
                 if completionQueue.size < producerQueueCapacity && partIter.hasNext then
-                    val next = partIter.next()
-                    completionQueue.append(Future.apply {
-                        val builder = new DiffGraphBuilder
-                        runOnPart(builder, next.asInstanceOf[T])
-                        builder.build()
-                    })
+                    val next    = partIter.next()
+                    val promise = Promise[overflowdb.BatchedUpdate.DiffGraph]()
+                    // Complete the promise for every Throwable, including fatal errors such as
+                    // LinkageError and StackOverflowError: scala.concurrent.Future.apply rethrows
+                    // fatal throwables without completing the future, which leaves Await.result
+                    // parked forever.
+                    try
+                        ec.execute(() =>
+                            try
+                                val builder = new DiffGraphBuilder
+                                runOnPart(builder, next.asInstanceOf[T])
+                                promise.trySuccess(builder.build())
+                            catch case t: Throwable => promise.tryFailure(t)
+                        )
+                    catch case t: Throwable => promise.tryFailure(t)
+                    completionQueue.append(promise.future)
                 else if completionQueue.nonEmpty then
                     val future = completionQueue.removeHead()
-                    val res    = Await.result(future, Duration.Inf)
+                    val res =
+                        try Await.result(future, Duration.Inf)
+                        catch
+                            case e: ExecutionException
+                                if e.getMessage == "Boxed Exception" && e.getCause != null =>
+                                throw e.getCause
                     nDiff += res.size
-                    writer.queue.put(Some(res))
+                    enqueue(writer, writerThread, Some(res))
                 else
                     done = true
+                end if
+            end while
         finally
             try
-                if writer.raisedException.isEmpty then writer.queue.put(None)
+                if writer.raisedException.isEmpty then enqueue(writer, writerThread, None)
                 writerThread.join()
                 if writer.raisedException.isDefined then
                     throw new RuntimeException(
@@ -124,13 +147,22 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
         end try
     end createApplySerializeAndStore
 
+    private def enqueue(
+      writer: Writer,
+      writerThread: Thread,
+      item: Option[overflowdb.BatchedUpdate.DiffGraph]
+    ): Unit =
+        var offered = false
+        while !offered && writerThread.isAlive && writer.raisedException.isEmpty do
+            offered = writer.queue.offer(item, 50, TimeUnit.MILLISECONDS)
+
     private class Writer extends Runnable:
         private val batchSize = ConcurrentWriterCpgPass.writerBatchSize
         val queue = new LinkedBlockingQueue[Option[overflowdb.BatchedUpdate.DiffGraph]](
           ConcurrentWriterCpgPass.writerQueueCapacity
         )
 
-        @volatile var raisedException: Option[Exception] = None
+        @volatile var raisedException: Option[Throwable] = None
 
         override def run(): Unit =
             try
@@ -149,10 +181,10 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
                                 flushBatch(batchBuffer)
             catch
                 case exception: InterruptedException => Thread.currentThread().interrupt()
-                case exc: Exception =>
-                    raisedException = Some(exc)
+                case t: Throwable =>
+                    raisedException = Some(t)
                     queue.clear()
-                    throw exc
+                    throw t
 
         private def flushBatch(batch: java.util.ArrayList[overflowdb.BatchedUpdate.DiffGraph])
           : Unit =
