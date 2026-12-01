@@ -3,8 +3,9 @@ name := "cpg2-protos"
 lazy val generateProtobuf = taskKey[File]("generate protobuf definitions: cpg.proto")
 
 enablePlugins(ProtobufPlugin)
+val isWindows = System.getProperty("os.name", "").toLowerCase.contains("windows")
 val protocLocalDir   = "protoc"
-val protocBinaryPath = s"$protocLocalDir/bin/protoc"
+val protocBinaryPath = s"$protocLocalDir/bin/protoc${if (isWindows) ".exe" else ""}"
 ProtobufConfig / protobufProtoc := protocBinaryPath
 ProtobufConfig / version        := "3.25.5"
 // compile the schema project's latest cpg.proto in place: since 0.8.4, sbt-protobuf prunes
@@ -45,9 +46,11 @@ installProtoc := Def.uncached {
     val outdir = new File(protocLocalDir)
     FileUtils.deleteRecursively(outdir)
     IO.unzipURL(url, outdir)
-    val permissionSet = new java.util.HashSet[java.nio.file.attribute.PosixFilePermission]()
-    permissionSet.add(java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE)
-    Files.setPosixFilePermissions(protocBinary.toPath(), permissionSet)
+    if (!isWindows) {
+      val permissionSet = new java.util.HashSet[java.nio.file.attribute.PosixFilePermission]()
+      permissionSet.add(java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE)
+      Files.setPosixFilePermissions(protocBinary.toPath(), permissionSet)
+    }
   }
   protocBinary
 }
