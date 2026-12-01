@@ -1,0 +1,21 @@
+proto-bindings/build.sbt
+  s_c0ec28ee5ae4b4::t_3b9a223cd43cbb 49
+  s_c0ec28ee5ae4b4::t_a452205ac84e36 6,8
+  s_c0ec28ee5ae4b4::t_a7b79a058898df 50-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fef33d41bd6f81ce789ce2a422e8eacf91355137",
+  "prompts": {},
+  "sessions": {
+    "s_c0ec28ee5ae4b4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_5bf718f7-1991-4bcd-a737-0d66e9396776",
+        "model": "GLM-5.3-Flash"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
