@@ -1,0 +1,32 @@
+codepropertygraph/src/test/scala/io/shiftleft/passes/ParallelCpgPassNewTests.scala
+  s_c0ec28ee5ae4b4::t_ffeee5d74ef69d 10,15,17,19-24,26-34,37-47,49,51-54,56-72,74-85,87-96,98-130,134-171,174
+  s_c0ec28ee5ae4b4::t_849627885fb10b 13-14
+  s_c0ec28ee5ae4b4::t_d4c21ee02ee03e 97,131,172-173
+codepropertygraph/src/main/scala/io/shiftleft/passes/ConcurrentWriterCpgPass.scala
+  s_c0ec28ee5ae4b4::t_d095811871ceff 107-122,132,139,150-158,165,184-185,187
+  s_c0ec28ee5ae4b4::t_99dcb5360ec3a4 17
+  s_c0ec28ee5ae4b4::t_ffeee5d74ef69d 7-13,135-136
+  s_c0ec28ee5ae4b4::t_053155ae36b2f4 125-130
+codepropertygraph/src/main/scala/io/shiftleft/passes/ParallelIteratorExecutor.scala
+  s_c0ec28ee5ae4b4::t_4c1c8fc1534fb5 3,23-29
+  s_c0ec28ee5ae4b4::t_ffeee5d74ef69d 31-32
+  s_c0ec28ee5ae4b4::t_750922e557ec86 5,14-21
+build.sbt
+  s_c0ec28ee5ae4b4::t_d5a8e4b40a6bd6 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dace08506d568637c4302cefba2d659124aeafb8",
+  "prompts": {},
+  "sessions": {
+    "s_c0ec28ee5ae4b4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "sess_5bf718f7-1991-4bcd-a737-0d66e9396776",
+        "model": "GLM-5.3-Flash"
+      },
+      "human_author": "Prabhu Subramanian <prabhu@appthreat.com>"
+    }
+  }
+}
