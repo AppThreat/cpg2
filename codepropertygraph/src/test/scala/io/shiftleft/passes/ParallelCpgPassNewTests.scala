@@ -96,38 +96,20 @@ class ParallelCpgPassNewTests extends AnyWordSpec with Matchers:
         }
 
         "fail instead of hanging when a part throws StackOverflowError or LinkageError" in {
-            def runWithTimeout(task: => Unit): Throwable =
-                val exec = Executors.newSingleThreadExecutor()
-                try
-                    val fut = exec.submit(new java.util.concurrent.Callable[Option[Throwable]]:
-                        override def call(): Option[Throwable] =
-                            try
-                                task
-                                None
-                            catch
-                                case t: Throwable => Some(t)
-                    )
-                    fut.get(15, TimeUnit.SECONDS).getOrElse(
-                      fail("Expected pass to fail with a Throwable")
-                    )
-                finally
-                    exec.shutdownNow()
-
-            val cpg1 = Cpg.emptyCpg
-            val stackOverflowPass = new ConcurrentWriterCpgPass[String](cpg1, "soPass"):
-                override def generateParts(): Array[String] = Array("ok", "boom")
-                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
-                    if part == "boom" then throw new StackOverflowError("synthetic overflow")
-                    else diffGraph.addNode(NewFile().name(part))
-            runWithTimeout(stackOverflowPass.createAndApply()) shouldBe a[StackOverflowError]
-
-            val cpg2 = Cpg.emptyCpg
-            val linkagePass = new ConcurrentWriterCpgPass[String](cpg2, "linkPass"):
-                override def generateParts(): Array[String] = Array("ok", "boom")
-                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
-                    if part == "boom" then throw new NoSuchFieldError("modifiers")
-                    else diffGraph.addNode(NewFile().name(part))
-            runWithTimeout(linkagePass.createAndApply()) shouldBe a[NoSuchFieldError]
+            def failingPass(error: => Throwable) =
+                new ConcurrentWriterCpgPass[String](Cpg.emptyCpg, "failingPass"):
+                    override def generateParts(): Array[String] = Array("ok", "boom")
+                    override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
+                        if part == "boom" then throw error
+                        else diffGraph.addNode(NewFile().name(part))
+            failureWithin15s(
+              failingPass(new StackOverflowError("synthetic")).createAndApply()
+            ) shouldBe
+                a[StackOverflowError]
+            failureWithin15s(
+              failingPass(new NoSuchFieldError("modifiers")).createAndApply()
+            ) shouldBe
+                a[NoSuchFieldError]
         }
     }
 
@@ -135,40 +117,34 @@ class ParallelCpgPassNewTests extends AnyWordSpec with Matchers:
         "fail instead of hanging when an element throws StackOverflowError or LinkageError" in {
             val pool                          = Executors.newVirtualThreadPerTaskExecutor()
             implicit val ec: ExecutionContext = ExecutionContext.fromExecutorService(pool)
-            val guard                         = Executors.newSingleThreadExecutor()
+            def mapWith(error: => Throwable): Unit =
+                new ParallelIteratorExecutor(Iterator("ok", "boom")).map {
+                    case "boom" => throw error
+                    case s      => s
+                }.toList
             try
-                def runWithTimeout(task: => Unit): Throwable =
-                    val fut = guard.submit(new java.util.concurrent.Callable[Option[Throwable]]:
-                        override def call(): Option[Throwable] =
-                            try
-                                task
-                                None
-                            catch
-                                case t: Throwable => Some(t)
-                    )
-                    fut.get(15, TimeUnit.SECONDS).getOrElse(
-                      fail("Expected map to fail with a Throwable")
-                    )
-
-                val soErr = runWithTimeout {
-                    new ParallelIteratorExecutor(Iterator("ok", "boom")).map {
-                        case "boom" => throw new StackOverflowError("synthetic overflow")
-                        case s      => s
-                    }.toList
-                }
-                soErr shouldBe a[StackOverflowError]
-
-                val linkErr = runWithTimeout {
-                    new ParallelIteratorExecutor(Iterator("ok", "boom")).map {
-                        case "boom" => throw new NoSuchFieldError("modifiers")
-                        case s      => s
-                    }.toList
-                }
-                linkErr shouldBe a[NoSuchFieldError]
-            finally
-                guard.shutdownNow()
-                pool.shutdownNow()
-            end try
+                failureWithin15s(mapWith(new StackOverflowError("synthetic"))) shouldBe
+                    a[StackOverflowError]
+                failureWithin15s(mapWith(new NoSuchFieldError("modifiers"))) shouldBe
+                    a[NoSuchFieldError]
+                new ParallelIteratorExecutor(Iterator(1, 2, 3)).map(_ * 2).toList shouldBe
+                    List(2, 4, 6)
+            finally pool.shutdownNow()
         }
     }
+
+    /** Runs `task` on its own thread and returns what it threw, failing the test when it does not
+      * throw or does not finish within 15 seconds (a hang).
+      */
+    private def failureWithin15s(task: => Unit): Throwable =
+        val guard = Executors.newSingleThreadExecutor()
+        try
+            val outcome = guard.submit(() =>
+                try
+                    task
+                    None
+                catch case t: Throwable => Some(t)
+            )
+            outcome.get(15, TimeUnit.SECONDS).getOrElse(fail("expected a Throwable"))
+        finally guard.shutdownNow()
 end ParallelCpgPassNewTests
