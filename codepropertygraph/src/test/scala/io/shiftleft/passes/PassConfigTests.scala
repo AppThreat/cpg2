@@ -3,19 +3,17 @@ package io.shiftleft.passes
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-class PassConfigTests extends AnyWordSpec with Matchers {
+class PassConfigTests extends AnyWordSpec with Matchers:
 
-    private def withProperty(name: String, value: String)(body: => Unit): Unit = {
+    private def withProperty(name: String, value: String)(body: => Unit): Unit =
         val previous = Option(System.getProperty(name))
-        try {
+        try
             System.setProperty(name, value)
             body
-        } finally
-            previous match {
+        finally
+            previous match
                 case Some(v) => System.setProperty(name, v)
                 case None    => System.clearProperty(name)
-            }
-    }
 
     "PassConfig.intProp" should {
         "return the default when the property is unset" in {
@@ -28,9 +26,10 @@ class PassConfigTests extends AnyWordSpec with Matchers {
         }
 
         "fall back to the default for zero, negative or non-numeric values" in {
-            for (invalid <- Seq("0", "-1", "abc", "")) withProperty("odb.test.invalid", invalid) {
-                PassConfig.intProp("odb.test.invalid", 7) shouldBe 7
-            }
+            for invalid <- Seq("0", "-1", "abc", "") do
+                withProperty("odb.test.invalid", invalid) {
+                    PassConfig.intProp("odb.test.invalid", 7) shouldBe 7
+                }
         }
     }
 
@@ -47,4 +46,4 @@ class PassConfigTests extends AnyWordSpec with Matchers {
                 OrderedParallelCpgPass.writerBatchSize shouldBe 9
             }
     }
-}
+end PassConfigTests

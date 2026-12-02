@@ -14,21 +14,21 @@ import scala.util.Try
   * the project's build.sbt and its dependency classpath are unchanged. `ODB_CODEGEN_DISABLE=true`
   * turns it off.
   */
-object OdbCodegenSbtPlugin extends AutoPlugin {
+object OdbCodegenSbtPlugin extends AutoPlugin:
 
-    object autoImport {
+    object autoImport:
         val generateDomainClasses = taskKey[File](
           "regenerates domain classes for the given schema; return value is the output root directory"
         )
         val outputDir = settingKey[File](
           "target directory for the generated domain classes, e.g. `Projects.domainClasses/scalaSource`"
         )
-        val classWithSchema = settingKey[String]("class with schema field, e.g. `org.example.MyDomain$`")
+        val classWithSchema =
+            settingKey[String]("class with schema field, e.g. `org.example.MyDomain$`")
         val fieldName = settingKey[String](
           "(static) field name for schema within the specified `classWithSchema`, e.g. `instance`"
         )
         val disableFormatting = settingKey[Boolean]("disable automatic scalafmt invocation")
-    }
     import autoImport.*
 
     override def requires: Plugins      = plugins.JvmPlugin && ScalafmtPlugin
@@ -45,7 +45,7 @@ object OdbCodegenSbtPlugin extends AutoPlugin {
         val log           = streams.value.log
         val outputDirFile = (generateDomainClasses / outputDir).value
         val formatting =
-            if ((generateDomainClasses / disableFormatting).value) Seq("--noformat")
+            if (generateDomainClasses / disableFormatting).value then Seq("--noformat")
             else
                 Seq((generateDomainClasses / scalafmtConfig).value)
                     .filter(_.exists)
@@ -59,21 +59,26 @@ object OdbCodegenSbtPlugin extends AutoPlugin {
         val hashFile         = target.value / "overflowdb-schema-and-dependencies.md5"
         val dependenciesFile = target.value / "dependenciesCP.txt" // includes the codegen version
         IO.write(dependenciesFile, dependencyClasspath.value.mkString(System.lineSeparator))
-        val currentHash = FileUtils.md5(sourceDirectory.value, baseDirectory.value / "build.sbt", dependenciesFile)
-        val lastHash    = Try(IO.read(hashFile)).toOption
+        val currentHash = FileUtils.md5(
+          sourceDirectory.value,
+          baseDirectory.value / "build.sbt",
+          dependenciesFile
+        )
+        val lastHash = Try(IO.read(hashFile)).toOption
 
-        if (sys.env.getOrElse("ODB_CODEGEN_DISABLE", "false").equalsIgnoreCase("true")) {
+        if sys.env.getOrElse("ODB_CODEGEN_DISABLE", "false").equalsIgnoreCase("true") then
             log.info("overflowdb codegen is disabled")
             Def.task(outputDirFile)
-        } else if (outputDirFile.exists && lastHash.contains(currentHash)) {
+        else if outputDirFile.exists && lastHash.contains(currentHash) then
             log.info("inputs did not change -> no need to run codegen")
             Def.task(outputDirFile)
-        } else {
+        else
             Def.task {
-                (Compile / runMain).toTask(args.mkString(" overflowdb.codegen.Main ", " ", "")).value
+                (Compile / runMain).toTask(
+                  args.mkString(" overflowdb.codegen.Main ", " ", "")
+                ).value
                 IO.write(hashFile, currentHash)
                 outputDirFile
             }
-        }
     }
-}
+end OdbCodegenSbtPlugin

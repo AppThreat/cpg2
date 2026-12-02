@@ -6,15 +6,14 @@ import sbt.Keys.*
   *
   * Keeps the same `githubOwner` / `githubRepository` settings and the same project settings the
   * plugin applied: the publish target, the owner's package registry as a resolver (overflowdb2 is
-  * only published there), and the POM metadata. Credentials for "GitHub Package Registry" / maven.pkg.github.com are still supplied by
-  * the build.sbt files.
+  * only published there), and the POM metadata. Credentials for "GitHub Package Registry" /
+  * maven.pkg.github.com are still supplied by the build.sbt files.
   */
-object GithubPackages extends AutoPlugin {
+object GithubPackages extends AutoPlugin:
 
-    object autoImport {
-        val githubOwner      = settingKey[String]("GitHub user or organization owning the repository")
+    object autoImport:
+        val githubOwner = settingKey[String]("GitHub user or organization owning the repository")
         val githubRepository = settingKey[String]("GitHub repository to publish to")
-    }
     import autoImport.*
 
     override def requires: Plugins      = plugins.JvmPlugin
@@ -33,8 +32,8 @@ object GithubPackages extends AutoPlugin {
           s"scm:git@github.com:${githubOwner.value}/${githubRepository.value}.git"
         )
       ),
-      homepage             := Some(uri(s"https://github.com/${githubOwner.value}/${githubRepository.value}")),
+      homepage := Some(uri(s"https://github.com/${githubOwner.value}/${githubRepository.value}")),
       pomIncludeRepository := (_ => false),
       publishMavenStyle    := true
     )
-}
+end GithubPackages

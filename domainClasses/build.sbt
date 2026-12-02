@@ -2,10 +2,13 @@ name := "cpg2-domain-classes"
 
 libraryDependencies += "io.appthreat" %% "odb2-traversal" % Versions.overflowdb
 
-lazy val generatedSrcDir = settingKey[File]("root for generated sources - we want to check those in")
-generatedSrcDir := (Compile/sourceDirectory).value / "generated"
-Compile/unmanagedSourceDirectories += generatedSrcDir.value
-Compile/compile := Def.uncached((Compile/compile).dependsOn(Projects.schema/Compile/generateDomainClasses).value)
+lazy val generatedSrcDir =
+    settingKey[File]("root for generated sources - we want to check those in")
+generatedSrcDir := (Compile / sourceDirectory).value / "generated"
+Compile / unmanagedSourceDirectories += generatedSrcDir.value
+Compile / compile := Def.uncached(
+  (Compile / compile).dependsOn(Projects.schema / Compile / generateDomainClasses).value
+)
 
 Compile / scalacOptions ++= Seq(
   "-rewrite",
@@ -23,12 +26,12 @@ Compile / scalacOptions --= Seq("-Wconf:cat=deprecation:w,any:e", "-Wunused", "-
 // this is just a temporarily commented out to fix the release build...
 // minified command that fails if the below line isn't commented: `sbt clean doc`
 // cleanFiles += baseDirectory.value / "src/main/generated"
-githubOwner := "appthreat"
+githubOwner      := "appthreat"
 githubRepository := "cpg2"
 credentials +=
-  Credentials(
-    "GitHub Package Registry",
-    "maven.pkg.github.com",
-    "appthreat",
-    sys.env.getOrElse("GITHUB_TOKEN", "N/A")
-  )
+    Credentials(
+      "GitHub Package Registry",
+      "maven.pkg.github.com",
+      "appthreat",
+      sys.env.getOrElse("GITHUB_TOKEN", "N/A")
+    )

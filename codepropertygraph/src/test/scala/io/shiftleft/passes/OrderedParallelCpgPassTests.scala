@@ -12,23 +12,19 @@ import overflowdb.traversal.*
 import java.nio.file.Files
 import scala.jdk.CollectionConverters.*
 
-class OrderedParallelCpgPassTests extends AnyWordSpec with Matchers {
+class OrderedParallelCpgPassTests extends AnyWordSpec with Matchers:
 
-    private object Fixture {
-        def apply(keyPools: Option[Iterator[KeyPool]] = None)(f: (Cpg, CpgPassBase) => Unit): Unit = {
+    private object Fixture:
+        def apply(keyPools: Option[Iterator[KeyPool]] = None)(f: (Cpg, CpgPassBase) => Unit): Unit =
             val cpg  = Cpg.emptyCpg
             val pool = keyPools.flatMap(_.nextOption())
-            class MyPass(cpg: Cpg) extends OrderedParallelCpgPass[String](cpg, "MyPass", pool) {
+            class MyPass(cpg: Cpg) extends OrderedParallelCpgPass[String](cpg, "MyPass", pool):
                 override def generateParts(): Array[String] = Array("foo", "bar")
 
-                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit = {
+                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
                     diffGraph.addNode(NewFile().name(part))
-                }
-            }
             val pass = new MyPass(cpg)
             f(cpg, pass)
-        }
-    }
 
     "OrderedParallelCpgPass" should {
         "allow creating and applying result of pass" in Fixture() { (cpg, pass) =>
@@ -63,19 +59,16 @@ class OrderedParallelCpgPassTests extends AnyWordSpec with Matchers {
             // We force "part A" to be slow. In a streaming pass, "part B" would write first
             // and get lower IDs. In Ordered pass, "part A" must still get the lower IDs.
             val cpg = Cpg.emptyCpg
-            val pass = new OrderedParallelCpgPass[String](cpg, "ordered_pass") {
+            val pass = new OrderedParallelCpgPass[String](cpg, "ordered_pass"):
                 override def generateParts() = Array("A", "B")
 
-                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit = {
-                    part match {
+                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
+                    part match
                         case "A" =>
                             Thread.sleep(200) // Force A to finish slower
                             diffGraph.addNode(NewFile().name("A"))
                         case "B" =>
                             diffGraph.addNode(NewFile().name("B"))
-                    }
-                }
-            }
 
             pass.createAndApply()
 
@@ -90,10 +83,10 @@ class OrderedParallelCpgPassTests extends AnyWordSpec with Matchers {
 
         "fail for schema violations" in {
             val cpg = Cpg.emptyCpg
-            val pass = new OrderedParallelCpgPass[String](cpg, "pass2") {
+            val pass = new OrderedParallelCpgPass[String](cpg, "pass2"):
                 override def generateParts() = Array("a", "b")
                 override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
-                    part match {
+                    part match
                         case "a" =>
                             diffGraph.addNode(NewFile().name(part))
                         case "b" =>
@@ -104,12 +97,10 @@ class OrderedParallelCpgPassTests extends AnyWordSpec with Matchers {
                                 .addNode(file1)
                                 .addNode(file2)
                                 .addEdge(file1, file2, "illegal_edge_label")
-                    }
-            }
 
             intercept[Exception] {
                 pass.createAndApply()
             }
         }
     }
-}
+end OrderedParallelCpgPassTests
