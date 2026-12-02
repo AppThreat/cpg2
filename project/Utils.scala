@@ -1,7 +1,5 @@
-object GitLFSUtils {
-  def isGitLFSEnabled(): Boolean = {
-    import scala.sys.process._
-    val exitCode = "git lfs ls-files" ! ProcessLogger(s => ())
-    exitCode == 0
-  }
-}
+object GitLFSUtils:
+    def isGitLFSEnabled(): Boolean =
+        import scala.sys.process.*
+        val exitCode = "git lfs ls-files" ! ProcessLogger(s => ())
+        exitCode == 0

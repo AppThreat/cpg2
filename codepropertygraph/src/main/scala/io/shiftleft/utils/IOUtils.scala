@@ -40,8 +40,8 @@ object IOUtils:
         if !boms.contains(possibleBOM(0)) then
             reader.reset()
 
-    /** Java strings are stored as sequences of 16-bit chars (UTF-16 code units). A character
-      * beyond the basic multilingual plane (an emoji, a mathematical alphanumeric, a CJK extension
+    /** Java strings are stored as sequences of 16-bit chars (UTF-16 code units). A character beyond
+      * the basic multilingual plane (an emoji, a mathematical alphanumeric, a CJK extension
       * ideograph) is a well-formed surrogate pair and is kept: frontends need it verbatim, e.g.
       * Python accepts such characters in identifiers. Only a lone surrogate, which no encoder can
       * write, is replaced - by a single '?', so every offset into the content stays valid.

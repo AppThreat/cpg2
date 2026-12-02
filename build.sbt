@@ -1,12 +1,12 @@
 ThisBuild / organization := "io.appthreat"
-ThisBuild / version      := "3.1.2"
+ThisBuild / version      := "3.1.3"
 ThisBuild / scalaVersion := "3.10.0"
 
 // parsed by project/Versions.scala
-val overflowdbVersion = "3.1.2"
+val overflowdbVersion        = "3.1.2"
 val overflowdbCodegenVersion = "2.103"
 
-ThisBuild / Test / fork           := true
+ThisBuild / Test / fork := true
 ThisBuild / Test / javaOptions += s"-Dlog4j2.configurationFile=file:${(ThisBuild / baseDirectory).value}/resources/log4j2-test.xml"
 // If we fork we immediately stumble upon https://github.com/sbt/sbt/issues/3892 and https://github.com/sbt/sbt/issues/3892
 ThisBuild / Test / javaOptions += s"-Duser.dir=${(ThisBuild / baseDirectory).value}"
@@ -37,12 +37,12 @@ lazy val schema2json       = Projects.schema2json
 // sbt 2 applies bare settings to every subproject, so root-only settings live on the root project.
 // Its name must differ from codepropertygraph's ("cpg2"): sbt 2 names output directories after it.
 lazy val root = project
-  .in(file("."))
-  .aggregate(schema, domainClasses, protoBindings, codepropertygraph, schema2json)
-  .settings(
-    name := "cpg2-root",
-    publish / skip := true
-  )
+    .in(file("."))
+    .aggregate(schema, domainClasses, protoBindings, codepropertygraph, schema2json)
+    .settings(
+      name           := "cpg2-root",
+      publish / skip := true
+    )
 
 ThisBuild / scalacOptions ++= Seq(
   "-release",
@@ -52,22 +52,23 @@ ThisBuild / scalacOptions ++= Seq(
 
 ThisBuild / javacOptions ++= Seq(
   "-Xlint",
-  "--release", "23"
+  "--release",
+  "23"
 ) ++ {
-  // fail early if users with JDK11 try to run this
-  val javaVersion = sys.props("java.specification.version").toFloat
-  assert(javaVersion.toInt >= 23, s"this build requires JDK23+ - you're using $javaVersion")
-  Nil
+    // fail early if users with JDK11 try to run this
+    val javaVersion = sys.props("java.specification.version").toFloat
+    assert(javaVersion.toInt >= 23, s"this build requires JDK23+ - you're using $javaVersion")
+    Nil
 }
 
 Global / onChangedBuildSource := ReloadOnSourceChanges
 
-githubOwner := "appthreat"
+githubOwner      := "appthreat"
 githubRepository := "cpg2"
 credentials +=
-  Credentials(
-    "GitHub Package Registry",
-    "maven.pkg.github.com",
-    "appthreat",
-    sys.env.getOrElse("GITHUB_TOKEN", "N/A")
-  )
+    Credentials(
+      "GitHub Package Registry",
+      "maven.pkg.github.com",
+      "appthreat",
+      sys.env.getOrElse("GITHUB_TOKEN", "N/A")
+    )

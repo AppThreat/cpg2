@@ -15,31 +15,30 @@ import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 import scala.jdk.CollectionConverters.*
 
-class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
+class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits:
 
     val DeadlockTimeout = Span(5, Seconds)
 
-    private object Fixture {
-        def apply(keyPools: Option[Iterator[KeyPool]] = None)(f: (Cpg, CpgPassBase) => Unit): Unit = {
+    private object Fixture:
+        def apply(keyPools: Option[Iterator[KeyPool]] = None)(f: (Cpg, CpgPassBase) => Unit): Unit =
             val cpg  = Cpg.emptyCpg
             val pool = keyPools.flatMap(_.nextOption())
-            class MyPass(cpg: Cpg) extends StreamingCpgPass[String](cpg, "MyPass", pool) {
+            class MyPass(cpg: Cpg) extends StreamingCpgPass[String](cpg, "MyPass", pool):
                 override def generateParts(): Array[String] = Array("foo", "bar")
 
-                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit = {
+                override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
                     diffGraph.addNode(NewFile().name(part))
-                }
-            }
             val pass = new MyPass(cpg)
             f(cpg, pass)
-        }
-    }
 
     "StreamingCpgPass" should {
         "allow creating and applying result of pass" in Fixture() { (cpg, pass) =>
             failAfter(DeadlockTimeout) {
                 pass.createAndApply()
-                cpg.graph.nodes.map(_.property(Properties.NAME)).toSetMutable shouldBe Set("foo", "bar")
+                cpg.graph.nodes.map(_.property(Properties.NAME)).toSetMutable shouldBe Set(
+                  "foo",
+                  "bar"
+                )
             }
         }
 
@@ -59,26 +58,24 @@ class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
 
         "fail gracefully (no deadlock) when Writer crashes under load" in {
             failAfter(DeadlockTimeout) {
-                val cpg = Cpg.emptyCpg
+                val cpg       = Cpg.emptyCpg
                 val partCount = 100
 
-                val pass = new StreamingCpgPass[String](cpg, "LoadTestPass") {
+                val pass = new StreamingCpgPass[String](cpg, "LoadTestPass"):
                     override def generateParts(): Array[String] =
                         (0 until partCount).map(_.toString).toArray
 
-                    override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit = {
+                    override def runOnPart(diffGraph: DiffGraphBuilder, part: String): Unit =
                         val partId = part.toInt
-                        if (partId == 10) {
+                        if partId == 10 then
                             val f1 = NewFile().name("A")
                             val f2 = NewFile().name("B")
                             diffGraph.addNode(f1).addNode(f2)
                             diffGraph.addEdge(f1, f2, "ILLEGAL_SCHEMA_VIOLATION")
-                        } else {
+                        else {
                             Thread.sleep(10)
                             diffGraph.addNode(NewFile().name(s"file_$partId"))
                         }
-                    }
-                }
 
                 intercept[RuntimeException] {
                     pass.createAndApply()
@@ -96,7 +93,7 @@ class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
                         System.setProperty(prop, batchSize.toString)
                         StreamingCpgPass.writerBatchSize shouldBe batchSize
                         val cpg = Cpg.emptyCpg
-                        val pass = new StreamingCpgPass[String](cpg, "BatchSizePass") {
+                        val pass = new StreamingCpgPass[String](cpg, "BatchSizePass"):
                             override def generateParts(): Array[String] =
                                 (0 until partCount).map(i => s"file_$i").toArray
                             override def runOnPart(
@@ -104,7 +101,6 @@ class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
                               part: String
                             ): Unit =
                                 diffGraph.addNode(NewFile().name(part))
-                        }
                         pass.createAndApply()
                         cpg.graph.nodes.map(_.property(Properties.NAME)).toSetMutable shouldBe
                             (0 until partCount).map(i => s"file_$i").toSet
@@ -112,6 +108,7 @@ class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
                     previous match
                         case Some(v) => System.setProperty(prop, v)
                         case None    => System.clearProperty(prop)
+                end try
             }
         }
 
@@ -131,18 +128,15 @@ class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
         "fail fast if the writer thread dies unexpectedly" in {
             failAfter(DeadlockTimeout) {
                 val cpg = Cpg.emptyCpg
-                val pass = new StreamingCpgPass[String](cpg, "SimulatedCrashPass") {
+                val pass = new StreamingCpgPass[String](cpg, "SimulatedCrashPass"):
                     override def generateParts() = Array("a", "b", "c", "d", "e")
-                    override def runOnPart(builder: DiffGraphBuilder, part: String): Unit = {
+                    override def runOnPart(builder: DiffGraphBuilder, part: String): Unit =
                         builder.addNode(NewFile().name(part))
 
-                        if (part == "a") {
+                        if part == "a" then
                             val n1 = NewFile().name("n1")
                             val n2 = NewFile().name("n2")
                             builder.addNode(n1).addNode(n2).addEdge(n1, n2, "BAD_EDGE")
-                        }
-                    }
-                }
 
                 intercept[Exception] {
                     pass.createAndApply()
@@ -150,4 +144,4 @@ class StreamingCpgPassTests extends AnyWordSpec with Matchers with TimeLimits {
             }
         }
     }
-}
+end StreamingCpgPassTests

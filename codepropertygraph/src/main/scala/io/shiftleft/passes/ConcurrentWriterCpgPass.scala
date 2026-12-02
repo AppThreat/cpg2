@@ -4,11 +4,11 @@ import io.shiftleft.codepropertygraph.Cpg
 import io.shiftleft.utils.ExecutionContextProvider
 
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.{Executors, LinkedBlockingQueue, ThreadFactory}
+import java.util.concurrent.{Executors, LinkedBlockingQueue, ThreadFactory, TimeUnit}
 import scala.annotation.nowarn
 import scala.collection.mutable
-import scala.concurrent.duration.Duration
-import scala.concurrent.{Await, ExecutionContext, ExecutionContextExecutorService, Future}
+import scala.concurrent.{ExecutionContext, ExecutionContextExecutorService, Future}
+import scala.util.Try
 
 /* ConcurrentWriterCpgPass is a possible replacement for ParallelCpgPass and NewStylePass.
  *
@@ -86,43 +86,75 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
         val parts = generateParts()
         nParts = parts.length
         val partIter        = parts.iterator
-        val completionQueue = mutable.ArrayDeque[Future[overflowdb.BatchedUpdate.DiffGraph]]()
+        val completionQueue = mutable.ArrayDeque[Future[Try[overflowdb.BatchedUpdate.DiffGraph]]]()
         val writer          = new Writer()
         val writerThread    = new Thread(writer)
         writerThread.setName("AppThreat cpg2 Writer")
         writerThread.start()
         implicit val ec: ExecutionContext = this.cpuOptimizedExecutionContext
+        var failure: Throwable            = null
         try
             var done = false
             while !done && writer.raisedException.isEmpty do
-                if writer.raisedException.isDefined then
-                    throw writer.raisedException.get
                 if completionQueue.size < producerQueueCapacity && partIter.hasNext then
                     val next = partIter.next()
-                    completionQueue.append(Future.apply {
+                    completionQueue.append(FatalSafeTasks.submit {
                         val builder = new DiffGraphBuilder
                         runOnPart(builder, next.asInstanceOf[T])
                         builder.build()
                     })
                 else if completionQueue.nonEmpty then
-                    val future = completionQueue.removeHead()
-                    val res    = Await.result(future, Duration.Inf)
+                    val res = FatalSafeTasks.await(completionQueue.removeHead())
                     nDiff += res.size
-                    writer.queue.put(Some(res))
+                    // A writer that raised an error ends the loop and is reported below; one that
+                    // stopped without an error would otherwise drop this diff silently.
+                    if !enqueue(writer, writerThread, Some(res)) && writer.raisedException.isEmpty
+                    then
+                        throw new IllegalStateException(
+                          "The ConcurrentWriterCpgPass writer stopped before it applied every diff"
+                        )
                 else
                     done = true
+                end if
+            end while
+        catch
+            case t: Throwable =>
+                failure = t
+                throw t
         finally
             try
-                if writer.raisedException.isEmpty then writer.queue.put(None)
+                if writer.raisedException.isEmpty then enqueue(writer, writerThread, None)
                 writerThread.join()
-                if writer.raisedException.isDefined then
-                    throw new RuntimeException(
-                      "Failure in ConcurrentWriterCpgPass",
-                      writer.raisedException.get
-                    )
+                // A part's own failure wins; the writer's error, if any, is attached to it.
+                (Option(failure), writer.raisedException) match
+                    case (Some(primary), Some(writerError)) if primary ne writerError =>
+                        primary.addSuppressed(writerError)
+                    case (None, Some(writerError)) =>
+                        throw new RuntimeException(
+                          "Failure in ConcurrentWriterCpgPass",
+                          writerError
+                        )
+                    case (None, None) if !writer.completed =>
+                        throw new IllegalStateException(
+                          "The ConcurrentWriterCpgPass writer stopped before it applied every diff"
+                        )
+                    case _ =>
             finally finish()
         end try
     end createApplySerializeAndStore
+
+    /** Hands `item` to the writer, waiting while its queue is full. Returns false when the writer
+      * stopped first, so the item was not taken.
+      */
+    private def enqueue(
+      writer: Writer,
+      writerThread: Thread,
+      item: Option[overflowdb.BatchedUpdate.DiffGraph]
+    ): Boolean =
+        var offered = false
+        while !offered && writerThread.isAlive && writer.raisedException.isEmpty do
+            offered = writer.queue.offer(item, 50, TimeUnit.MILLISECONDS)
+        offered
 
     private class Writer extends Runnable:
         private val batchSize = ConcurrentWriterCpgPass.writerBatchSize
@@ -130,7 +162,8 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
           ConcurrentWriterCpgPass.writerQueueCapacity
         )
 
-        @volatile var raisedException: Option[Exception] = None
+        @volatile var raisedException: Option[Throwable] = None
+        @volatile var completed                          = false
 
         override def run(): Unit =
             try
@@ -142,6 +175,7 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
                     queue.take() match
                         case None =>
                             flushBatch(batchBuffer)
+                            completed = true
                             return
                         case Some(diffGraph) =>
                             batchBuffer.add(diffGraph)
@@ -149,10 +183,10 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
                                 flushBatch(batchBuffer)
             catch
                 case exception: InterruptedException => Thread.currentThread().interrupt()
-                case exc: Exception =>
-                    raisedException = Some(exc)
+                case t: Throwable =>
+                    raisedException = Some(t)
                     queue.clear()
-                    throw exc
+                    throw t
 
         private def flushBatch(batch: java.util.ArrayList[overflowdb.BatchedUpdate.DiffGraph])
           : Unit =
