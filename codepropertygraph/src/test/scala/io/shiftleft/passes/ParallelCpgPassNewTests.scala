@@ -1,5 +1,6 @@
 package io.shiftleft.passes
 
+import scala.annotation.nowarn
 import better.files.File
 import io.shiftleft.SerializedCpg
 import io.shiftleft.codepropertygraph.Cpg
@@ -136,6 +137,7 @@ class ParallelCpgPassNewTests extends AnyWordSpec with Matchers:
     /** Runs `task` on its own thread and returns what it threw, failing the test when it does not
       * throw or does not finish within 15 seconds (a hang).
       */
+    @nowarn("id=E235") // Throwable on purpose: the tests assert on fatal errors
     private def failureWithin15s(task: => Unit): Throwable =
         val guard = Executors.newSingleThreadExecutor()
         try
