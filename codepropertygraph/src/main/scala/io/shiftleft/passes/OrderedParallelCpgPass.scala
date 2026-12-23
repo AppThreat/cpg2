@@ -1,5 +1,6 @@
 package io.shiftleft.passes
 
+import scala.annotation.nowarn
 import io.shiftleft.SerializedCpg
 import io.shiftleft.codepropertygraph.Cpg
 
@@ -43,6 +44,7 @@ abstract class OrderedParallelCpgPass[T <: AnyRef](
         finally
             super.finish()
 
+    @nowarn("id=E235") // Throwable on purpose: fatal errors must reach the caller
     override def createApplySerializeAndStore(
       serializedCpg: SerializedCpg,
       inverse: Boolean = false,

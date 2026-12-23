@@ -1,4 +1,5 @@
 package io.shiftleft.passes
+import scala.annotation.nowarn
 import io.shiftleft.SerializedCpg
 import io.shiftleft.codepropertygraph.Cpg
 import io.shiftleft.utils.ExecutionContextProvider
@@ -73,6 +74,7 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
       *
       * E.g. adding a CFG edge to node X races with reading an AST edge of node X.
       */
+    @nowarn("id=E235") // Throwable on purpose: fatal errors must reach the caller
     override def createApplySerializeAndStore(
       serializedCpg: SerializedCpg,
       inverse: Boolean = false,
@@ -165,6 +167,7 @@ abstract class ConcurrentWriterCpgPass[T <: AnyRef](
         @volatile var raisedException: Option[Throwable] = None
         @volatile var completed                          = false
 
+        @nowarn("id=E235") // Throwable on purpose: fatal errors must reach the caller
         override def run(): Unit =
             try
                 nDiffT = 0

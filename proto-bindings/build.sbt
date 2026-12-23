@@ -57,6 +57,11 @@ installProtoc := Def.uncached {
     protocBinary
 }
 
+// scalac 3.10.1 rejects protoc's generated Java when it type checks it for mixed compilation: the
+// nested classes use protobuf's protected interfaces, which javac allows. The only Scala source here
+// is the IntelliJ stub below, which refers to none of the Java classes, so javac can go first.
+Compile / compileOrder := CompileOrder.JavaThenScala
+
 /** workaround for an IntelliJ [bug](https://youtrack.jetbrains.com/issue/SCL-19517), where it only
   * recognizes generated sources if there is at least one Scala class in the same package
   *

@@ -1,5 +1,6 @@
 package io.shiftleft.passes
 
+import scala.annotation.nowarn
 import scala.concurrent.duration.Duration
 import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 import scala.util.{Failure, Success, Try}
@@ -15,6 +16,7 @@ import scala.util.{Failure, Success, Try}
   */
 private[passes] object FatalSafeTasks:
 
+    @nowarn("id=E235") // Throwable on purpose: fatal errors must reach the caller
     def submit[A](body: => A)(using ec: ExecutionContext): Future[Try[A]] =
         val promise = Promise[Try[A]]()
         def outcome: Try[A] =

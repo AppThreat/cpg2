@@ -1,6 +1,6 @@
 ThisBuild / organization := "io.appthreat"
 ThisBuild / version      := "3.1.3"
-ThisBuild / scalaVersion := "3.10.0"
+ThisBuild / scalaVersion := "3.10.1"
 
 // parsed by project/Versions.scala
 val overflowdbVersion        = "3.1.2"
