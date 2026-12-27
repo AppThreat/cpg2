@@ -3,7 +3,7 @@ ThisBuild / version      := "3.1.4"
 ThisBuild / scalaVersion := "3.10.1"
 
 // parsed by project/Versions.scala
-val overflowdbVersion        = "3.1.2"
+val overflowdbVersion        = "3.1.3"
 val overflowdbCodegenVersion = "2.103"
 
 ThisBuild / Test / fork := true
